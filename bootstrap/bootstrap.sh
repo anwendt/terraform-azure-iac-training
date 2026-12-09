@@ -279,8 +279,9 @@ then
   info "Required reviewer: ${REVIEWER}"
 else
   gh api --method PUT "repos/${GITHUB_REPO}/environments/${ENVIRONMENT_NAME}" >/dev/null
-  warn "Environment created WITHOUT required reviewers. Private repositories need GitHub Pro,
-    Team or Enterprise for this. Make the repository public, or show the approval step on the slides."
+  warn "Environment created WITHOUT required reviewers. In private repositories they need
+    GitHub Enterprise (Pro and Team are not enough). Make the repository public and re-run this
+    script, or accept that the apply job runs right after the merge without approval."
 fi
 
 log "Branch protection on main"

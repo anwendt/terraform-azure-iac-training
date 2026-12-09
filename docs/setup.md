@@ -14,7 +14,7 @@ This guide takes you from an empty Azure subscription to a working pipeline. Pla
 
 Azure permissions: **Owner** on the subscription, or **Contributor** plus **User Access Administrator**. The bootstrap creates role assignments, which plain Contributor cannot do.
 
-GitHub: required reviewers on environments and branch protection in **private** repositories need GitHub Pro, Team or Enterprise. Everything else works on a free plan.
+GitHub: in **private** repositories, required reviewers on environments (the approval gate) need **GitHub Enterprise**, and branch protection needs GitHub Pro, Team or Enterprise. In **public** repositories both work on every plan. Without required reviewers the demo still works, only without the approval step. See the table in the [README](../README.md#github-plan-note).
 
 ## 2. Create the GitHub repository
 
