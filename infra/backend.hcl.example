@@ -1,0 +1,9 @@
+# Example only. bootstrap/bootstrap.sh writes the real infra/backend.hcl.
+# None of these values are secret, so backend.hcl is committed to Git.
+resource_group_name  = "rg-iacdemo-tfstate"
+storage_account_name = "stiacdemotfa1b2c3"
+container_name       = "tfstate"
+key                  = "demo.tfstate"
+use_azuread_auth     = true
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+tenant_id            = "00000000-0000-0000-0000-000000000000"

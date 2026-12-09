@@ -1,0 +1,13 @@
+# Keeps GitHub Actions and Terraform providers up to date through pull requests,
+# so every upgrade goes through the same plan and review as any other change.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: terraform
+    directory: /infra
+    schedule:
+      interval: monthly

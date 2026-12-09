@@ -1,0 +1,81 @@
+# Drift detection
+#
+# Runs a plan against main on a schedule. If someone changed a resource outside
+# Terraform (for example in the Azure portal), the plan is not empty and the
+# run fails, so the drift is visible in the Actions tab.
+
+name: drift-detection
+
+on:
+  schedule:
+    - cron: "17 5 * * 1-5"   # weekdays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-refs/heads/main
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: infra
+
+jobs:
+  drift:
+    name: drift
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "<2.0.0"
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -backend-config=backend.hcl
+
+      - name: Plan
+        run: |
+          set +e
+          terraform plan -detailed-exitcode -no-color -lock=false > plan.txt
+          exit_code=$?
+          set -e
+
+          case "$exit_code" in
+            0)
+              echo "### No drift" >> "$GITHUB_STEP_SUMMARY"
+              echo "Azure matches the code on main." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              {
+                echo "### Drift detected"
+                echo
+                echo "Azure differs from the code on main. Fix the code or run the pipeline to restore it."
+                echo
+                echo '```'
+                cat plan.txt
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Drift detected: Azure differs from the code on main."
+              exit 1
+              ;;
+            *)
+              cat plan.txt
+              exit 1
+              ;;
+          esac

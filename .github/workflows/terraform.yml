@@ -1,0 +1,201 @@
+# Terraform pipeline
+#
+# Pull request -> plan job: fmt, validate, lint, plan, plan posted as a PR comment
+# Push to main -> plan job, then apply job (waits for approval on "production")
+#
+# Authentication to Azure uses OIDC: GitHub issues a short-lived token, Azure
+# trusts it through a federated credential. No secret is stored in this repo.
+
+name: terraform
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write       # request the OIDC token for Azure
+  contents: read        # check out the code
+  pull-requests: write  # post the plan as a PR comment
+
+# Never run two Terraform jobs for the same branch at once,
+# and never cancel a run that may be in the middle of an apply.
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+defaults:
+  run:
+    shell: bash          # bash with -eo pipefail
+    working-directory: infra
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "<2.0.0"   # latest 1.x; pin an exact version for production
+          terraform_wrapper: false
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -backend-config=backend.hcl
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Lint
+        run: |
+          tflint --init
+          tflint --format compact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # avoids rate limits when downloading the ruleset
+
+      - name: Plan
+        id: plan
+        run: |
+          # -detailed-exitcode: 0 = no changes, 1 = error, 2 = changes
+          set +e
+          terraform plan -detailed-exitcode -no-color -out=tfplan
+          exit_code=$?
+          set -e
+          if [ "$exit_code" -eq 1 ]; then
+            exit 1
+          fi
+          if [ "$exit_code" -eq 2 ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          terraform show -no-color tfplan > plan.txt
+          summary=$(grep -E '^(Plan:|No changes\.)' plan.txt | head -n 1 || true)
+          echo "summary=${summary:-See the job log for details}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Terraform plan"
+            echo
+            echo "\`${summary:-See the job log for details}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment plan on pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          PLAN_SUMMARY: ${{ steps.plan.outputs.summary }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- terraform-plan-comment -->';
+            const maxLength = 60000;
+
+            let plan = fs.readFileSync('infra/plan.txt', 'utf8');
+            if (plan.length > maxLength) {
+              plan = plan.slice(0, maxLength) + '\n\n... truncated, see the job log for the full plan ...';
+            }
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              `### Terraform plan: \`${process.env.PLAN_SUMMARY}\``,
+              '',
+              '<details><summary>Show plan</summary>',
+              '',
+              '```terraform',
+              plan,
+              '```',
+              '',
+              '</details>',
+              '',
+              `Commit ${context.payload.pull_request.head.sha.substring(0, 7)} · [workflow run](${runUrl})`,
+            ].join('\n');
+
+            // Update the existing plan comment instead of adding a new one on every push.
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }
+
+      - name: Upload plan for the apply job
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.plan.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan
+          path: infra/tfplan
+          retention-days: 5
+
+  apply:
+    name: apply
+    needs: plan
+    # Only on main, and only when the plan contains changes.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.plan.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment turn the apply into a manual approval.
+    environment: production
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "<2.0.0"
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -backend-config=backend.hcl
+
+      - name: Download reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan
+          path: infra
+
+      # Apply exactly the plan that was reviewed. If the state changed in the
+      # meantime, Terraform refuses with "Saved plan is stale".
+      - name: Apply
+        run: terraform apply tfplan
+
+      - name: Show website URL
+        run: |
+          url=$(terraform output -raw website_url)
+          echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Website: $url" >> "$GITHUB_STEP_SUMMARY"

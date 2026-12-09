@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IaC Training Demo</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #e20074;
+      color: #ffffff;
+    }
+    main { max-width: 760px; padding: 48px; }
+    .label { text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; opacity: 0.85; }
+    h1 { font-size: 48px; line-height: 1.15; margin: 12px 0 32px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; font-size: 16px; }
+    dt { opacity: 0.85; }
+    dd { margin: 0; font-weight: 600; }
+    footer { margin-top: 40px; font-size: 13px; opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="label">Infrastructure as Code training</div>
+    <h1>${message}</h1>
+    <dl>
+      <dt>Environment</dt><dd>${environment}</dd>
+      <dt>Resource group</dt><dd>${resource_group}</dd>
+      <dt>Region</dt><dd>${location}</dd>
+    </dl>
+    <footer>Deployed by Terraform through a GitHub Actions pipeline. Nothing on this page was clicked in a portal.</footer>
+  </main>
+</body>
+</html>
