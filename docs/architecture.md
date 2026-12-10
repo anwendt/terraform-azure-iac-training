@@ -75,6 +75,8 @@ Why this matters:
 | `github-main` | `repo:anwendt/terraform-azure-iac-training:ref:refs/heads/main` | plan on `main`, drift detection |
 | `github-env-production` | `repo:anwendt/terraform-azure-iac-training:environment:production` | apply |
 
+Each of these exists twice. GitHub sends the subject either in the classic form shown above or in the **immutable** form with numeric IDs, for example `repo:anwendt@26227340/terraform-azure-iac-training@1490553635:pull_request`. Newer repositories use the immutable form; it also keeps working after a rename. The bootstrap registers both (`github-pull-request` and `github-pull-request-id`, and so on), so it works either way.
+
 A workflow in another repository, a fork, or another branch gets no access.
 
 Terraform picks this up through environment variables: `ARM_USE_OIDC=true`, `ARM_CLIENT_ID`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`. Both the azurerm provider and the azurerm backend read them.

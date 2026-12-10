@@ -204,9 +204,29 @@ add_federated_credential() {
 }
 
 # One credential per kind of workflow run. The subject must match exactly.
-add_federated_credential "github-pull-request" "repo:${GITHUB_REPO}:pull_request"
-add_federated_credential "github-main"         "repo:${GITHUB_REPO}:ref:refs/heads/main"
-add_federated_credential "github-env-${ENVIRONMENT_NAME}" "repo:${GITHUB_REPO}:environment:${ENVIRONMENT_NAME}"
+#
+# GitHub uses two subject formats:
+#   classic:   repo:<owner>/<repo>:...
+#   immutable: repo:<owner>@<owner-id>/<repo>@<repo-id>:...
+# Newer repositories send the immutable format, which also survives renames.
+# We register both, so the setup works whichever format the repository uses.
+GITHUB_OWNER="${GITHUB_REPO%%/*}"
+GITHUB_REPO_NAME="${GITHUB_REPO#*/}"
+GITHUB_OWNER_ID="$(gh api "repos/${GITHUB_REPO}" --jq .owner.id)"
+GITHUB_REPO_ID="$(gh api "repos/${GITHUB_REPO}" --jq .id)"
+SUBJECT_CLASSIC="repo:${GITHUB_REPO}"
+SUBJECT_IMMUTABLE="repo:${GITHUB_OWNER}@${GITHUB_OWNER_ID}/${GITHUB_REPO_NAME}@${GITHUB_REPO_ID}"
+
+for variant in classic immutable; do
+  if [ "$variant" = "classic" ]; then
+    base="$SUBJECT_CLASSIC"; suffix=""
+  else
+    base="$SUBJECT_IMMUTABLE"; suffix="-id"
+  fi
+  add_federated_credential "github-pull-request${suffix}"            "${base}:pull_request"
+  add_federated_credential "github-main${suffix}"                    "${base}:ref:refs/heads/main"
+  add_federated_credential "github-env-${ENVIRONMENT_NAME}${suffix}" "${base}:environment:${ENVIRONMENT_NAME}"
+done
 
 # ---------------------------------------------------------------------------
 log "Role assignments"

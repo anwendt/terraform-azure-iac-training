@@ -2,8 +2,14 @@
 
 ## Authentication
 
-**`AADSTS70021: No matching federated identity record found for presented assertion`**
-The subject of GitHub's token does not match any federated credential. Typical causes: the repository was renamed or transferred, the workflow runs on a branch other than `main` without a pull request, or the environment is not called `production`. The error message contains the subject GitHub sent; compare it with:
+**`AADSTS70021` / `AADSTS700213: No matching federated identity record found for presented assertion`**
+The subject of GitHub's token does not match any federated credential. The error message contains the subject GitHub sent. Typical causes:
+
+- GitHub sends the **immutable** subject format (`repo:anwendt@26227340/terraform-azure-iac-training@1490553635:...`), but only the classic one (`repo:anwendt/terraform-azure-iac-training:...`) is registered. Earlier versions of the bootstrap only registered the classic format; re-run the current `bootstrap/bootstrap.sh`.
+- The repository was renamed or transferred (classic format only).
+- The workflow runs on a branch other than `main` without a pull request, or the environment is not called `production`.
+
+Compare the subject in the error with the registered ones:
 
 ```bash
 az identity federated-credential list --identity-name id-iacdemo-github \
