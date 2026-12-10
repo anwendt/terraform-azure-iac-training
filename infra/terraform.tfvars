@@ -4,7 +4,7 @@ prefix      = "iacdemo"
 environment = "demo"
 location    = "westeurope"
 
-message = "Pipeline works!"
+message = "!!! Hallo IaC Demo !!!"
 
 tags = {
   owner = "anwendt"
