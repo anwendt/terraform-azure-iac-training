@@ -57,7 +57,7 @@ Run `terraform fmt -recursive` in `infra/` and commit.
 ## GitHub
 
 **The apply job does not wait for approval**
-The environment `production` has no required reviewers. On private repositories this needs GitHub Pro, Team or Enterprise. Check Settings → Environments → production.
+The environment `production` has no required reviewers. In private repositories they are only available with GitHub Enterprise; with Free, Pro or Team the "Deployment protection rules" section does not even appear under Settings → Environments → production. Options: make the repository public and re-run `bootstrap/bootstrap.sh`, or accept that the apply runs right after the merge.
 
 **The apply job is skipped**
 Expected when the plan has no changes (`has_changes=false`).

@@ -78,6 +78,8 @@ Merge the pull request (squash merge). Talking point: in a real team, a colleagu
 
 Open the Actions tab: the run on `main` plans again, then the `apply` job waits.
 
+> Without required reviewers (private repository without GitHub Enterprise) the apply job does not wait; it runs right after the plan. Then explain the approval gate on the slide while the apply runs.
+
 Talking points:
 - The **environment gate**: a person confirms before anything changes in "production".
 - Click **Review deployments → Approve**.

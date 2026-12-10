@@ -131,7 +131,14 @@ The demo resources (Standard LRS storage account with a few KB of data) cost a f
 
 ## GitHub plan note
 
-Required reviewers on environments and branch protection rules in **private** repositories need GitHub Pro, Team or Enterprise. On a free plan, either make the repository public or skip the approval step; the bootstrap script detects this and prints a warning.
+The approval step uses **required reviewers** on the `production` environment. GitHub offers them on every plan for **public** repositories, but for **private** repositories only with **GitHub Enterprise**; Pro and Team are not enough. Branch protection on private repositories needs GitHub Pro, Team or Enterprise.
+
+| Repository | Free | Pro / Team | Enterprise |
+|---|---|---|---|
+| Public | approval gate and branch protection | approval gate and branch protection | approval gate and branch protection |
+| Private | neither | branch protection only | approval gate and branch protection |
+
+Without required reviewers the pipeline still works: the apply job runs right after the merge instead of waiting for approval. The bootstrap script detects this and prints a warning. For a training, a public repository is the simplest option; it only contains IDs, no secrets.
 
 ## Further reading
 
