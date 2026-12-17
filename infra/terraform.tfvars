@@ -10,6 +10,9 @@ websites = {
   web = {
     message = "!!! Hallo IaC Demo !!!"
   }
+  team = {
+    message = "Hello from the platform team!"
+  }
 }
 
 tags = {
