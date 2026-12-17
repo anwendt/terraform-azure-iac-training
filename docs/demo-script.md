@@ -27,7 +27,7 @@ Show the state:
 
 ```bash
 terraform state list
-terraform output website_url
+terraform output website_urls
 ```
 
 Open the website. Then show the state file in the Azure portal (storage account → container `tfstate` → `demo.tfstate`): "This is Terraform's memory. It lives centrally, locked and versioned, not on my laptop."

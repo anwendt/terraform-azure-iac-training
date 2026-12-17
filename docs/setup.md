@@ -80,7 +80,7 @@ cd infra
 terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
-terraform output website_url
+terraform output website_urls
 ```
 
 Open the URL. You should see the magenta demo page.

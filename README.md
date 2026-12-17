@@ -48,10 +48,11 @@ Details: [docs/architecture.md](docs/architecture.md)
 │   ├── backend.tf               # remote state (values in backend.hcl)
 │   ├── backend.hcl.example
 │   ├── variables.tf
-│   ├── main.tf                  # resource group, storage account, website
+│   ├── main.tf                  # resource group + module call per website
+│   ├── moved.tf                 # refactoring history (part 2 of the training)
 │   ├── outputs.tf
 │   ├── terraform.tfvars         # the values you change in the demo
-│   ├── templates/index.html.tftpl
+│   ├── modules/static-website/  # reusable module: storage account + page
 │   └── .tflint.hcl
 └── docs/
     ├── setup.md                 # step-by-step setup
@@ -92,7 +93,7 @@ git commit -m "Configure backend and lock providers"
 git push
 ```
 
-Open the `website_url` output in a browser. From now on, every change goes through a pull request.
+Open the URL from the `website_urls` output in a browser. From now on, every change goes through a pull request.
 
 The full walkthrough, including what each step creates, is in [docs/setup.md](docs/setup.md).
 

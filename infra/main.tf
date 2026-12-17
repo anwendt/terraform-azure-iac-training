@@ -1,13 +1,5 @@
-# Demo infrastructure: a resource group and a storage account that hosts a
-# static website. Cheap, created in about a minute, visible in a browser.
-
-# Storage account names must be globally unique, so we add a random suffix.
-# The suffix is stored in the state and stays stable between runs.
-resource "random_string" "suffix" {
-  length  = 6
-  upper   = false
-  special = false
-}
+# Demo infrastructure: one resource group and one or more static websites.
+# Each website comes from the module in modules/static-website.
 
 locals {
   tags = merge(
@@ -26,46 +18,19 @@ resource "azurerm_resource_group" "demo" {
   tags     = local.tags
 }
 
-resource "azurerm_storage_account" "web" {
-  name                = "st${var.prefix}web${random_string.suffix.result}"
+# for_each over a map: every key becomes one module instance with a stable
+# address, e.g. module.website["web"]. Adding or removing a key only touches
+# that one website, unlike count, where the index of every later item shifts.
+module "website" {
+  source   = "./modules/static-website"
+  for_each = var.websites
+
+  name_prefix         = var.prefix
+  short_name          = each.key
   resource_group_name = azurerm_resource_group.demo.name
   location            = azurerm_resource_group.demo.location
-
-  account_kind             = "StorageV2"
-  account_tier             = "Standard"
-  account_replication_type = var.replication_type
-
-  # Secure defaults: HTTPS only, modern TLS, no anonymous blob containers.
-  # The static website endpoint is still public, which is what we want here.
-  https_traffic_only_enabled      = true
-  min_tls_version                 = "TLS1_2"
-  allow_nested_items_to_be_public = false
-
-  tags = local.tags
-}
-
-# Turns on static website hosting and creates the special $web container.
-resource "azurerm_storage_account_static_website" "web" {
-  storage_account_id = azurerm_storage_account.web.id
-  index_document     = "index.html"
-  error_404_document = "index.html"
-}
-
-# The page itself, rendered from a template with values from variables.
-resource "azurerm_storage_blob" "index" {
-  name                   = "index.html"
-  storage_account_name   = azurerm_storage_account.web.name
-  storage_container_name = "$web"
-  type                   = "Block"
-  content_type           = "text/html; charset=utf-8"
-
-  source_content = templatefile("${path.module}/templates/index.html.tftpl", {
-    message        = var.message
-    environment    = var.environment
-    resource_group = azurerm_resource_group.demo.name
-    location       = var.location
-  })
-
-  # The $web container only exists once static website hosting is enabled.
-  depends_on = [azurerm_storage_account_static_website.web]
+  environment         = var.environment
+  message             = each.value.message
+  replication_type    = each.value.replication_type
+  tags                = local.tags
 }

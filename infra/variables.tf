@@ -9,7 +9,7 @@ variable "prefix" {
 }
 
 variable "environment" {
-  description = "Environment name, used in resource names, tags and on the web page."
+  description = "Environment name, used in resource names, tags and on the web pages."
   type        = string
   default     = "demo"
 
@@ -25,25 +25,30 @@ variable "location" {
   default     = "westeurope"
 }
 
-variable "message" {
-  description = "Headline shown on the demo website. Changing it is the live change in the demo."
-  type        = string
-  default     = "Hello from Terraform!"
+variable "websites" {
+  description = <<-EOT
+    Websites to deploy, keyed by a short name (2 to 6 lowercase letters or digits).
+    The key becomes part of the storage account name and of the module address,
+    e.g. module.website["web"]. Changing a key means a new website.
+  EOT
+  type = map(object({
+    message          = string
+    replication_type = optional(string, "LRS")
+  }))
 
   validation {
-    condition     = length(var.message) > 0 && length(var.message) <= 120
-    error_message = "message must be between 1 and 120 characters."
+    condition     = length(var.websites) > 0
+    error_message = "Define at least one website."
   }
-}
-
-variable "replication_type" {
-  description = "Storage replication. Changing it shows how Terraform handles an in-place update vs. a replacement."
-  type        = string
-  default     = "LRS"
 
   validation {
-    condition     = contains(["LRS", "ZRS", "GRS"], var.replication_type)
-    error_message = "replication_type must be one of LRS, ZRS or GRS."
+    condition     = alltrue([for name in keys(var.websites) : can(regex("^[a-z0-9]{2,6}$", name))])
+    error_message = "Website keys must be 2 to 6 lowercase letters or digits."
+  }
+
+  validation {
+    condition     = alltrue([for site in values(var.websites) : length(site.message) > 0 && length(site.message) <= 120])
+    error_message = "Each message must be between 1 and 120 characters."
   }
 }
 

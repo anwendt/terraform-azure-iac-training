@@ -1,10 +1,16 @@
 # Values for the demo environment.
-# Change "message", open a pull request and watch it travel through the pipeline.
+# Change a "message", open a pull request and watch it travel through the pipeline.
 prefix      = "iacdemo"
 environment = "demo"
 location    = "westeurope"
 
-message = "!!! Hallo IaC Demo !!!"
+# One entry per website. The key ("web") is part of the storage account name
+# and of the module address module.website["web"].
+websites = {
+  web = {
+    message = "!!! Hallo IaC Demo !!!"
+  }
+}
 
 tags = {
   owner = "anwendt"
